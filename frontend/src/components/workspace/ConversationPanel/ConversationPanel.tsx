@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { aiTasksApi } from "../../../api/aiTasks";
+import { ApiError } from "../../../api/client";
+import type { AiTask, AiTaskType, Layer, Paint } from "../../../api/types";
+import InstructionComposer from "./InstructionComposer";
+import TaskHistory from "./TaskHistory";
+
+interface ConversationPanelProps {
+  projectId: number;
+  sourceRevisionId: number;
+  layers: Layer[];
+  paints: Paint[];
+  onResultReady: (revisionId: number) => void;
+}
+
+const ACTIVE_STATUSES = new Set(["queued", "processing"]);
+
+export default function ConversationPanel({ projectId, sourceRevisionId, layers, paints, onResultReady }: ConversationPanelProps) {
+  const queryClient = useQueryClient();
+  const [submitError, setSubmitError] = useState<string | undefined>();
+
+  const tasksQuery = useQuery({
+    queryKey: ["ai-tasks", projectId],
+    queryFn: () => aiTasksApi.listByProject(projectId),
+    refetchInterval: (query) => {
+      const tasks = query.state.data as AiTask[] | undefined;
+      return tasks?.some((t) => ACTIVE_STATUSES.has(t.status)) ? 1500 : false;
+    },
+  });
+
+  const createTask = useMutation({
+    mutationFn: (input: { taskType: AiTaskType; instruction: string; surfaceColors: Record<string, number> }) =>
+      aiTasksApi.create(projectId, {
+        taskType: input.taskType,
+        sourceRevisionId,
+        instruction: input.instruction || undefined,
+        surfaceColors: Object.keys(input.surfaceColors).length > 0 ? input.surfaceColors : undefined,
+      }),
+    onSuccess: () => {
+      setSubmitError(undefined);
+      queryClient.invalidateQueries({ queryKey: ["ai-tasks", projectId] });
+    },
+    onError: (err) => {
+      setSubmitError(err instanceof ApiError ? err.message : "Failed to submit AI task.");
+    },
+  });
+
+  function handleViewResult(task: AiTask) {
+    if (task.result_revision_id) {
+      onResultReady(task.result_revision_id);
+      queryClient.invalidateQueries({ queryKey: ["revisions", projectId] });
+    }
+  }
+
+  function handleRetry(task: AiTask) {
+    createTask.mutate({
+      taskType: task.task_type,
+      instruction: task.instruction ?? "",
+      surfaceColors: {},
+    });
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div className="scroll-y" style={{ flex: 1, padding: 14 }}>
+        <TaskHistory tasks={tasksQuery.data ?? []} onViewResult={handleViewResult} onRetry={handleRetry} />
+      </div>
+      <div style={{ padding: 14, borderTop: "1px solid var(--color-border)" }}>
+        <InstructionComposer
+          layers={layers}
+          paints={paints}
+          isSubmitting={createTask.isPending}
+          errorMessage={submitError}
+          onSubmit={(input) => createTask.mutate(input)}
+        />
+      </div>
+    </div>
+  );
+}
