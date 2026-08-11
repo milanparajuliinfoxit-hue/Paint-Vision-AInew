@@ -24,10 +24,11 @@ Nothing here is a mock standing in for a real feature. Where something is genuin
 ## Repository layout
 
 ```
-backend/     Node.js + TypeScript + Express API, MySQL, Gemini provider
-frontend/    React + TypeScript + Vite workspace UI (Konva canvas, Zustand, TanStack Query)
-storage/     Local disk storage root for uploaded/generated images (dev default)
-docker-compose.yml   MySQL 8 for local development
+backend/            Node.js + TypeScript + Express API, MySQL, Gemini provider
+  storage/          Local disk storage root for uploaded/generated images (dev default,
+                     gitignored except a .gitkeep placeholder)
+frontend/           React + TypeScript + Vite workspace UI (Konva canvas, Zustand, TanStack Query)
+docker-compose.yml  MySQL 8 for local development
 ```
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DATABASE.md), [API.md](./API.md), [AI_PIPELINE.md](./AI_PIPELINE.md), [GEMINI_INTEGRATION.md](./GEMINI_INTEGRATION.md), [TESTING.md](./TESTING.md), [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md), and [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md) for details.
