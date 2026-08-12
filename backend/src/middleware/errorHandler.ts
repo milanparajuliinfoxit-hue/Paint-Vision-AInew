@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../utils/AppError.js";
+import { AiProviderError } from "../ai/providers/provider.js";
 import { logger } from "../utils/logger.js";
 
 export function notFoundHandler(req: Request, res: Response) {
@@ -31,6 +32,23 @@ export function errorHandler(
         message: err.message,
         retryable: err.retryable,
         details: err.details,
+      },
+    });
+    return;
+  }
+
+  if (err instanceof AiProviderError) {
+    // Reachable from any route that calls an AiProvider synchronously (today:
+    // the intent-parse route). The async AI task worker never lets this reach
+    // here - it catches AiProviderError itself and records it on the task
+    // (failure_stage/error_message/retryable), per Section 47.
+    logger.warn({ stage: err.stage, path: req.path, retryable: err.retryable }, "AI provider request failed");
+    res.status(502).json({
+      error: {
+        code: "UPSTREAM_UNAVAILABLE",
+        message: err.message,
+        retryable: err.retryable,
+        details: { stage: err.stage },
       },
     });
     return;

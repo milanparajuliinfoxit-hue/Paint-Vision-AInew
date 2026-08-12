@@ -75,3 +75,7 @@ export const exportSchema = z.object({
 export const searchQuerySchema = z.object({
   q: z.string().min(1).max(150),
 });
+
+export const parseIntentSchema = z.object({
+  text: z.string().trim().min(1).max(800),
+});

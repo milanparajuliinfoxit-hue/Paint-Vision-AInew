@@ -19,6 +19,9 @@ Same status as Gate 3 — real integration code, contract-tested failure handlin
 ### Gate 5 — Editable AI result: ✅ Met
 Because AI-generated revisions and manually created revisions flow through the exact same `layers`/`masks`/`recolor` pipeline (there is no separate "AI result viewer" that bypasses the editor), this gate is met by construction rather than by a feature built specifically to satisfy it. Verified with a manually-created revision in the browser session; would apply identically to a Gemini-produced revision once Gate 3/4 are closed.
 
+### Gate 3b / 4b — Local provider (Ollama + Kimi K2 + local diffusion): ⚠️ Partially met
+Same shape as Gates 3/4, for the alternative self-hosted path added later (`AI_PROVIDER=local`): real HTTP contracts against Ollama and a real `diffusers` reference service, 25 contract tests covering every failure mode identified so far (unreachable service, model not pulled, malformed/schema-mismatched responses, service errors). **Not met**: no real GPU in this environment, so nothing here has been run against real hardware or a real house photo. See LOCAL_AI_INTEGRATION.md. One real bug was caught and fixed while wiring this up even without a live model: `AiProviderError` thrown from a synchronous route (the new intent-parser endpoint) wasn't handled by the Express error middleware and degraded to a generic 500 - fixed in `middleware/errorHandler.ts`, now returns a proper `502` with the real message and `retryable` flag, and confirmed live in a real browser session against an intentionally-unreachable Ollama instance.
+
 ### Gate 6 — Production hardening: ⚠️ Partially met — see below
 
 ## What's already in place
@@ -47,6 +50,7 @@ Listed plainly rather than glossed over:
 8. **Frontend has no automated regression suite** (see TESTING.md) — a CI pipeline currently can't catch a UI regression the way it catches a backend one.
 9. **CORS is currently permissive by config** (`CORS_ORIGIN`, single origin, defaults to the local dev server) — fine for one deployment target, should be reviewed for your actual production origin(s).
 10. **Multi-tenancy / ownership** is not modeled — there's no `user_id` or `organization_id` anywhere in the schema. Every project is visible to every caller. This is the same gap as #1 and should be solved together.
+11. **Local provider has no request queue or auth of its own.** `local-image-service/` processes one `/generate` call at a time against a single GPU with no concurrency control and no authentication - fine for one dealer testing locally, not for concurrent production traffic or any network-reachable deployment. See that service's README "Known limitations" section before relying on it beyond a demo.
 
 ## Recommended order to close these before going live
 

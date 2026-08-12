@@ -6,7 +6,7 @@
 npm run test:backend
 ```
 
-**49 tests, 6 files, all passing**, run against a **real MariaDB 10.11 database** (see DATABASE.md for why MariaDB rather than MySQL 8 in this sandbox) — not an in-memory or mocked persistence layer. No test in this suite fabricates a Gemini success; the Gemini contract tests exist specifically to prove the opposite (see below).
+**74 tests, 10 files, all passing**, run against a **real MariaDB 10.11 database** (see DATABASE.md for why MariaDB rather than MySQL 8 in this sandbox) — not an in-memory or mocked persistence layer. No test in this suite fabricates a Gemini or local-provider success; the contract test suites exist specifically to prove the opposite (see below).
 
 Frontend: no automated test suite was added (out of scope for this session's budget — see IMPLEMENTATION_PLAN.md), but every core user flow was driven end-to-end through a real Chromium browser via Playwright during development, against the real backend and real database, with the browser's console/page-error stream captured and confirmed empty on each run. That is real verification, not a claim without evidence, but it is manual/scripted-once rather than a checked-in regression suite — a real gap, listed as such in PRODUCTION_READINESS.md.
 
@@ -41,6 +41,17 @@ These mock **only the SDK transport boundary** (`client.models.generateContent`)
 | HTTP 403 | stage `gemini-auth`, `retryable: false` |
 
 No test in this file, or anywhere else in the suite, asserts that Gemini returns a *successful* image for a *real* request — that would require the live API key this environment doesn't have (see GEMINI_INTEGRATION.md).
+
+### Local provider contract tests (`backend/tests/local/`, 25 tests)
+
+Same discipline, applied to the local (Ollama + local diffusion service + Kimi K2) provider. These mock only the transport boundary - `global.fetch` via `vi.stubGlobal`, the actual seam `ollamaClient.ts` and `localImage.ts` make real HTTP calls through - not the application logic around them.
+
+- **`ollamaClient.test.ts`** (7 tests) — the raw Ollama HTTP wrapper: success, model-not-found (404 -> non-retryable, tells you the `ollama pull` command), rate-limited (429), server error (500), connection refused (Ollama not running), non-JSON body, missing `response` field.
+- **`localVision.test.ts`** (4 tests) — `understandImageWithOllama`: well-formed structured JSON accepted, malformed JSON rejected, schema-mismatched JSON rejected, missing `surfaces` defaults to `[]` rather than failing.
+- **`localImage.test.ts`** (7 tests) — `generateVisualizationWithLocalService`: valid image accepted, service unreachable, 500 server error, a 4xx rejection's own `error` message is surfaced verbatim, no image returned, empty image payload, invalid mime type.
+- **`intentParserService.test.ts`** (7 tests) — the Kimi K2 free-text parser, and critically **the catalog re-resolution step**: an exact color-name match resolves to the real `paint_id`; an **ambiguous** match (multiple catalog colors could fit "blue") is marked `unresolvedMentions` rather than guessing; a color with no catalog match at all is marked unresolved; an unrecognized surface key never even reaches the catalog search; malformed JSON and schema mismatches from Kimi K2 both fail explicitly; empty instruction text is rejected before Kimi K2 is called at all.
+
+Same rule as the Gemini suite: nothing here asserts a real vision model or a real diffusion service actually produces good output for a real photo - that requires real hardware this environment doesn't have (see LOCAL_AI_INTEGRATION.md).
 
 ### Integration tests (`backend/tests/integration/projectFlow.test.ts`, 12 tests)
 

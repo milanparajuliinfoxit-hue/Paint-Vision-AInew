@@ -28,6 +28,9 @@ import { createHistoryController } from "../controllers/historyController.js";
 import { createExportController } from "../controllers/exportController.js";
 import { createAiTasksController } from "../controllers/aiTasksController.js";
 import { createMasksController } from "../controllers/masksController.js";
+import { createIntentController } from "../controllers/intentController.js";
+import { IntentParserService } from "../services/ai/intentParserService.js";
+import { createOllamaClient } from "../ai/providers/local/ollamaClient.js";
 
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { validate } from "../middleware/validate.js";
@@ -52,6 +55,14 @@ export function buildRouter(ctx: AppContext): Router {
   const layers = new LayersService(layersRepo, catalog, history);
   const exportService = new ExportService(ctx.storage, assetsRepo, revisionsRepo, layersRepo, paintsRepo);
   const aiTasks = new AiTaskService(ctx.env, aiTasksRepo, revisionsRepo, catalog);
+  // Kimi K2 intent parsing is independent of AI_PROVIDER - it's a standalone
+  // convenience feature (free text -> structured task) available regardless
+  // of whether generation itself runs on Gemini or the local diffusion service.
+  const intentParser = new IntentParserService(
+    createOllamaClient(ctx.env.OLLAMA_BASE_URL),
+    ctx.env.OLLAMA_TEXT_MODEL,
+    paintsRepo
+  );
 
   const paintsController = createPaintsController(catalog);
   const projectsController = createProjectsController(projects);
@@ -62,6 +73,7 @@ export function buildRouter(ctx: AppContext): Router {
   const exportController = createExportController(exportService);
   const aiTasksController = createAiTasksController(aiTasks);
   const masksController = createMasksController(ctx.storage);
+  const intentController = createIntentController(intentParser);
 
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -123,6 +135,11 @@ export function buildRouter(ctx: AppContext): Router {
     asyncHandler(aiTasksController.getById)
   );
   router.get("/projects/:id/ai/tasks", validate({ params: schemas.idParam }), asyncHandler(aiTasksController.listByProject));
+  router.post(
+    "/projects/:id/ai/parse-intent",
+    validate({ params: schemas.idParam, body: schemas.parseIntentSchema }),
+    asyncHandler(intentController.parse)
+  );
 
   // Masks
   router.post(

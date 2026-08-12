@@ -16,9 +16,23 @@ interface InstructionComposerProps {
   isSubmitting: boolean;
   errorMessage?: string;
   onSubmit: (input: { taskType: AiTaskType; instruction: string; surfaceColors: Record<string, number> }) => void;
+  onParseIntent: (text: string) => void;
+  isParsing: boolean;
+  parseError?: string;
+  unresolvedMentions: string[];
 }
 
-export default function InstructionComposer({ layers, paints, isSubmitting, errorMessage, onSubmit }: InstructionComposerProps) {
+export default function InstructionComposer({
+  layers,
+  paints,
+  isSubmitting,
+  errorMessage,
+  onSubmit,
+  onParseIntent,
+  isParsing,
+  parseError,
+  unresolvedMentions,
+}: InstructionComposerProps) {
   const [taskType, setTaskType] = useState<AiTaskType>("visualize-paint");
   const [instruction, setInstruction] = useState("");
 
@@ -58,6 +72,27 @@ export default function InstructionComposer({ layers, paints, isSubmitting, erro
         maxLength={800}
         style={{ padding: 8, border: "1px solid var(--color-border)", borderRadius: 6, resize: "vertical" }}
       />
+
+      <div>
+        <button
+          className="btn btn-sm"
+          onClick={() => onParseIntent(instruction)}
+          disabled={isParsing || instruction.trim().length === 0}
+          title="Uses a local Kimi K2 model (via Ollama) to map color words in your text to real catalog colors"
+        >
+          {isParsing ? "Reading..." : "Auto-fill colors from text (local AI)"}
+        </button>
+        {parseError ? (
+          <p className="error-banner" style={{ marginTop: 6 }}>
+            {parseError}
+          </p>
+        ) : null}
+        {!parseError && unresolvedMentions.length > 0 ? (
+          <p className="text-muted" style={{ fontSize: 11, marginTop: 6 }}>
+            Couldn't confidently match: {unresolvedMentions.join(", ")}. Assign these manually in the Surfaces tab.
+          </p>
+        ) : null}
+      </div>
 
       {selectedOption.needsColors && (
         <div>

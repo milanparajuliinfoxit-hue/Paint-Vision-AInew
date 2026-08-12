@@ -15,6 +15,7 @@ interface AIWorkspaceProps {
   currentRevision: Revision;
   onUseRevision: (revisionId: number) => void;
   onAssignColor: (surfaceKey: string, layer: Layer | null, paint: Paint) => void;
+  onApplyParsedColors: (surfaceColors: Record<string, number>) => void;
   onLayersChanged: () => void;
   onExport: (format: "png" | "jpg") => void;
   isExporting: boolean;
@@ -29,6 +30,7 @@ export default function AIWorkspace({
   currentRevision,
   onUseRevision,
   onAssignColor,
+  onApplyParsedColors,
   onLayersChanged,
   onExport,
   isExporting,
@@ -47,6 +49,7 @@ export default function AIWorkspace({
             layers={layers}
             paints={paints}
             onResultReady={onUseRevision}
+            onApplyParsedColors={onApplyParsedColors}
           />
         </div>
 

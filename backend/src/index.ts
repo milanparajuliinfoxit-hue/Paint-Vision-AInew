@@ -7,6 +7,8 @@ import { RevisionsRepository } from "./repositories/revisionsRepository.js";
 import { AiTasksRepository } from "./repositories/aiTasksRepository.js";
 import { CatalogService } from "./services/catalog/catalogService.js";
 import { createGeminiProvider } from "./ai/providers/gemini/geminiProvider.js";
+import { createLocalProvider } from "./ai/providers/local/localProvider.js";
+import type { AiProvider } from "./ai/providers/provider.js";
 import { startAiWorkerLoop } from "./services/ai/aiWorker.js";
 
 const ctx = getAppContext();
@@ -18,8 +20,33 @@ const server = app.listen(ctx.env.PORT, () => {
 
 let stopWorker: (() => void) | null = null;
 
-if (ctx.env.GEMINI_API_KEY) {
-  const provider = createGeminiProvider(ctx.env);
+/**
+ * Provider selection (AI_PROVIDER=gemini|local). This is the ONLY place that
+ * decides which AiProvider implementation the worker uses - everything
+ * downstream (aiTaskService, aiWorker, routes, the frontend) only ever sees
+ * the AiProvider interface (ARCHITECTURE.md).
+ */
+function resolveProvider(): AiProvider | null {
+  if (ctx.env.AI_PROVIDER === "local") {
+    logger.info(
+      `AI worker starting with the LOCAL provider (Ollama at ${ctx.env.OLLAMA_BASE_URL}, ` +
+        `vision model "${ctx.env.OLLAMA_VISION_MODEL}", image service at ${ctx.env.LOCAL_IMAGE_SERVICE_URL}). ` +
+        "See LOCAL_AI_INTEGRATION.md if requests fail - this path has not been exercised against real local models in development."
+    );
+    return createLocalProvider(ctx.env);
+  }
+
+  if (ctx.env.GEMINI_API_KEY) {
+    logger.info("AI worker starting with the GEMINI provider.");
+    return createGeminiProvider(ctx.env);
+  }
+
+  return null;
+}
+
+const provider = resolveProvider();
+
+if (provider) {
   stopWorker = startAiWorkerLoop(
     {
       aiTasks: new AiTasksRepository(ctx.db),
@@ -31,11 +58,10 @@ if (ctx.env.GEMINI_API_KEY) {
     },
     ctx.env.AI_WORKER_POLL_INTERVAL_MS
   );
-  logger.info("AI worker started (Gemini provider configured).");
 } else {
   logger.warn(
-    "GEMINI_API_KEY is not set - AI tasks will remain queued and the worker is not running. " +
-      "Manual editing and every non-AI feature works normally."
+    "No AI provider is configured (AI_PROVIDER=gemini requires GEMINI_API_KEY) - AI tasks will remain " +
+      "queued and the worker is not running. Manual editing and every non-AI feature works normally."
   );
 }
 

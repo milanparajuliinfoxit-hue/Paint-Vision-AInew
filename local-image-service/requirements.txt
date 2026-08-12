@@ -1,0 +1,10 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+diffusers==0.31.0
+transformers==4.47.1
+accelerate==1.2.1
+torch==2.5.1
+opencv-python-headless==4.10.0.84
+Pillow==11.0.0
+numpy==1.26.4

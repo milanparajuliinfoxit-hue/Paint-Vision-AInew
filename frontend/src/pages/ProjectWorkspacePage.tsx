@@ -111,6 +111,23 @@ export default function ProjectWorkspacePage() {
     invalidateLayers();
   }
 
+  /** Applies Kimi K2's parsed {surfaceKey: paintId} map by reusing the exact
+   *  same assign path a manual catalog click takes - same undo support,
+   *  same "must be a real catalog id" guarantee (the id already came back
+   *  resolved from IntentParserService, but we still look it up here rather
+   *  than trusting it blindly). */
+  async function handleApplyParsedColors(surfaceColors: Record<string, number>) {
+    const paints = paintsQuery.data ?? [];
+    const layers = layersQuery.data ?? [];
+
+    for (const [surfaceKey, paintId] of Object.entries(surfaceColors)) {
+      const paint = paints.find((p) => p.id === paintId);
+      if (!paint) continue;
+      const existingLayer = layers.find((l) => l.surface_key === surfaceKey) ?? null;
+      await handleAssignColor(surfaceKey, existingLayer, paint);
+    }
+  }
+
   if (!projectIdParam || Number.isNaN(projectId)) {
     return <p className="error-banner">Invalid project.</p>;
   }
@@ -151,6 +168,7 @@ export default function ProjectWorkspacePage() {
       currentRevision={currentRevision}
       onUseRevision={setCurrentRevision}
       onAssignColor={handleAssignColor}
+      onApplyParsedColors={handleApplyParsedColors}
       onLayersChanged={invalidateLayers}
       onExport={(format) => exportMutation.mutate(format)}
       isExporting={exportMutation.isPending}

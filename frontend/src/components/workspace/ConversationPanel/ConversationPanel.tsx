@@ -12,13 +12,23 @@ interface ConversationPanelProps {
   layers: Layer[];
   paints: Paint[];
   onResultReady: (revisionId: number) => void;
+  onApplyParsedColors: (surfaceColors: Record<string, number>) => void;
 }
 
 const ACTIVE_STATUSES = new Set(["queued", "processing"]);
 
-export default function ConversationPanel({ projectId, sourceRevisionId, layers, paints, onResultReady }: ConversationPanelProps) {
+export default function ConversationPanel({
+  projectId,
+  sourceRevisionId,
+  layers,
+  paints,
+  onResultReady,
+  onApplyParsedColors,
+}: ConversationPanelProps) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | undefined>();
+  const [parseError, setParseError] = useState<string | undefined>();
+  const [unresolvedMentions, setUnresolvedMentions] = useState<string[]>([]);
 
   const tasksQuery = useQuery({
     queryKey: ["ai-tasks", projectId],
@@ -61,6 +71,25 @@ export default function ConversationPanel({ projectId, sourceRevisionId, layers,
     });
   }
 
+  const parseIntent = useMutation({
+    mutationFn: (text: string) => aiTasksApi.parseIntent(projectId, text),
+    onSuccess: (result) => {
+      setParseError(undefined);
+      setUnresolvedMentions(result.unresolvedMentions);
+      if (Object.keys(result.surfaceColors).length > 0) {
+        onApplyParsedColors(result.surfaceColors);
+      }
+    },
+    onError: (err) => {
+      setUnresolvedMentions([]);
+      setParseError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not parse this text locally. Is Ollama running with the configured Kimi K2 model?"
+      );
+    },
+  });
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <div className="scroll-y" style={{ flex: 1, padding: 14 }}>
@@ -73,6 +102,10 @@ export default function ConversationPanel({ projectId, sourceRevisionId, layers,
           isSubmitting={createTask.isPending}
           errorMessage={submitError}
           onSubmit={(input) => createTask.mutate(input)}
+          onParseIntent={(text) => parseIntent.mutate(text)}
+          isParsing={parseIntent.isPending}
+          parseError={parseError}
+          unresolvedMentions={unresolvedMentions}
         />
       </div>
     </div>

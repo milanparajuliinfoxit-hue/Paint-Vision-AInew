@@ -19,9 +19,19 @@ export interface Env {
   MAX_UPLOAD_BYTES: number;
   MAX_IMAGE_DIMENSION: number;
 
+  AI_PROVIDER: "gemini" | "local";
+
   GEMINI_API_KEY: string | undefined;
   GEMINI_VISION_MODEL: string;
   GEMINI_IMAGE_MODEL: string;
+
+  // Local provider (Section: LOCAL_AI_INTEGRATION.md). Ollama serves the
+  // vision-understanding model and the Kimi K2 text/intent model; image
+  // *generation* is not an Ollama capability, so it's a separate HTTP service.
+  OLLAMA_BASE_URL: string;
+  OLLAMA_VISION_MODEL: string;
+  OLLAMA_TEXT_MODEL: string;
+  LOCAL_IMAGE_SERVICE_URL: string;
 
   AI_TASK_RATE_LIMIT_PER_HOUR: number;
   AI_WORKER_POLL_INTERVAL_MS: number;
@@ -54,10 +64,18 @@ export function loadEnv(): Env {
     MAX_UPLOAD_BYTES: num(process.env.MAX_UPLOAD_BYTES, 15 * 1024 * 1024),
     MAX_IMAGE_DIMENSION: num(process.env.MAX_IMAGE_DIMENSION, 4096),
 
+    AI_PROVIDER: process.env.AI_PROVIDER === "local" ? "local" : "gemini",
+
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_VISION_MODEL: process.env.GEMINI_VISION_MODEL ?? "gemini-2.5-flash",
     GEMINI_IMAGE_MODEL:
       process.env.GEMINI_IMAGE_MODEL ?? "gemini-2.5-flash-image",
+
+    OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434",
+    OLLAMA_VISION_MODEL: process.env.OLLAMA_VISION_MODEL ?? "llava",
+    OLLAMA_TEXT_MODEL: process.env.OLLAMA_TEXT_MODEL ?? "kimi-k2",
+    LOCAL_IMAGE_SERVICE_URL:
+      process.env.LOCAL_IMAGE_SERVICE_URL ?? "http://127.0.0.1:8088",
 
     AI_TASK_RATE_LIMIT_PER_HOUR: num(
       process.env.AI_TASK_RATE_LIMIT_PER_HOUR,
