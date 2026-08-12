@@ -1,0 +1,24 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: paint_ai_studio_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: paint_ai_studio
+      MYSQL_ROOT_PASSWORD: root_dev_password
+      MYSQL_USER: paint_ai_studio
+      MYSQL_PASSWORD: paint_ai_studio_dev_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_dev_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:

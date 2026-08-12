@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Local image storage root (STORAGE_LOCAL_ROOT, default backend/storage).
+# Uploaded originals and AI-generated images are runtime data, never source.
+backend/storage/*
+!backend/storage/.gitkeep
+
+# Stray compiled output if tsc is ever run without the build-specific
+# tsconfig (tsconfig.build.json) that isolates emit to dist/.
+backend/tests/**/*.js
+backend/tests/**/*.js.map
