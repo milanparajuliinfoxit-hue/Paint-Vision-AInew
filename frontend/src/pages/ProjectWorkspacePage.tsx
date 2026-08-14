@@ -140,6 +140,18 @@ export default function ProjectWorkspacePage() {
     return <p className="error-banner" style={{ margin: 24 }}>Project not found.</p>;
   }
 
+  // Without this, a failed revisions/paints fetch left the page silently
+  // stuck on "Preparing workspace..." forever - indistinguishable from
+  // normal loading, with no visible cause (the same "fail silently" defect
+  // as the canvas image-loading issue, just one layer up: here it's the
+  // revision selection itself never resolving, not the image within it).
+  if (revisionsQuery.isError) {
+    return <p className="error-banner" style={{ margin: 24 }}>Could not load revisions for this project.</p>;
+  }
+  if (paintsQuery.isError) {
+    return <p className="error-banner" style={{ margin: 24 }}>Could not load the paint catalog.</p>;
+  }
+
   if (!asset) {
     return (
       <div style={{ height: "100vh" }}>
