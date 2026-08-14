@@ -14,8 +14,14 @@ verification step, not an assumption.
 
 ## What it does
 
-1. Receives the source house photo + a text prompt (the same controlled
-   prompt `buildVisualizationPrompt.ts` builds for Gemini).
+1. Receives the source house photo + a short text prompt. This is **not**
+   the same rich prompt `buildVisualizationPrompt.ts` builds for Gemini/
+   OpenAI - Stable Diffusion 1.5's CLIP text encoder has a hard 77-token
+   context and doesn't benefit from a catalog dump or a multi-paragraph
+   restriction list, so `backend/src/ai/providers/local/localPrompt.ts`
+   builds a separate, tightly word-budgeted summary (task + surface/color
+   names + a short "preserve architecture" directive) from the same
+   underlying data instead. See that file's comment for the full reasoning.
 2. Extracts a Canny edge map from the photo.
 3. Runs Stable Diffusion img2img, conditioned on that edge map via
    ControlNet, at a moderate `strength` (default `0.45`) - this is what keeps
@@ -93,3 +99,20 @@ so `/health` responds instantly even before the model is warm).
   existing surface masks and inpaint only those regions, which should
   improve both quality and controllability over the current whole-image
   approach.
+- **Background clutter removal is not realistically achievable with this
+  pipeline as it stands, unlike the Gemini/OpenAI path.** The cloud
+  providers get an explicit instruction to isolate the house and remove
+  neighboring structures/vehicles/people/wires automatically (see
+  `buildVisualizationPrompt.ts`'s "standard presentation preparation" -
+  Section: dealers never have to type this themselves). This service's
+  ControlNet-canny conditioning locks in *every* edge in the source photo,
+  including the very background clutter you'd want removed, so asking the
+  short local prompt to "remove the neighboring house" while simultaneously
+  edge-conditioning on its outline produces inconsistent, artifact-prone
+  results rather than a clean removal. `localPrompt.ts` deliberately does
+  not claim this capability for `visualize-paint`/`change-color` right now.
+  A real fix would need a genuinely different approach - e.g. a background
+  segmentation mask that suppresses ControlNet conditioning strength outside
+  the building, or a dedicated inpainting pass - not just a longer prompt.
+  Until that exists, background cleanup is a Gemini/OpenAI-only capability;
+  don't rely on the local pipeline for it.

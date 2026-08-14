@@ -38,6 +38,25 @@ other entry point in the app. If a word doesn't resolve to a real catalog
 color unambiguously, it comes back in `unresolvedMentions` for the dealer to
 assign manually - never guessed.
 
+## Prompt construction differs by provider
+
+`buildVisualizationPrompt.ts` builds one rich, catalog-heavy prompt (colors,
+IDs, preservation rules, and - since this was added - an automatic
+background-cleanup/photo-enhancement instruction the dealer never has to
+type, see `AI_PIPELINE.md`) that Gemini/OpenAI consume directly via
+`promptText`. The local provider ignores `promptText` and instead builds its
+own short, CLIP-token-budgeted prompt from the same underlying task/color
+data via `ai/providers/local/localPrompt.ts` - SD1.5's text encoder can't
+usefully consume the full prompt, and stuffing catalog IDs/hex codes into it
+doesn't help anyway (the deterministic renderer is what enforces exact
+colors, not the diffusion model's text understanding). One concrete
+consequence: **the automatic background-cleanup behavior is currently
+Gemini/OpenAI-only** - the local pipeline's `visualize-paint`/`change-color`
+prompts do not attempt it, because ControlNet-canny conditioning on the
+whole photo makes "remove the neighboring house" unreliable to honor in
+practice. See `local-image-service/README.md`'s "Known limitations" for the
+full reasoning and what a real fix would require.
+
 ## Setup
 
 ### 1. Ollama (vision understanding + Kimi K2 intent parsing)

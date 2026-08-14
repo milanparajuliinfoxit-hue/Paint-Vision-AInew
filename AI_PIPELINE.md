@@ -53,6 +53,16 @@ still exists as an optional way to add extra, situation-specific guidance
 (e.g. *"keep the large oak tree"*) on top of that automatic behavior, never
 as a requirement.
 
+**This automatic behavior currently reaches Gemini/OpenAI, not the local
+diffusion provider.** `promptText` (with the cleanup block baked in) is what
+Gemini/OpenAI consume directly; the local provider builds its own short,
+CLIP-token-budgeted prompt from the same task/color data instead (see
+`LOCAL_AI_INTEGRATION.md`'s "Prompt construction differs by provider") and
+does not currently attempt background cleanup, because it isn't reliably
+achievable with that pipeline's edge-conditioned img2img approach. Color
+application and photo generation still work locally either way - only the
+"remove clutter automatically" part is cloud-only for now.
+
 ## Controlled prompt construction (Section 6, 22)
 
 `backend/src/ai/prompts/buildVisualizationPrompt.ts` is a **pure function** — same inputs always produce the same prompt text and the same metadata object. It is unit tested for exactly that property (`tests/unit/promptBuilder.test.ts`, "is deterministic for identical inputs"). Every prompt it builds contains, in this order:
