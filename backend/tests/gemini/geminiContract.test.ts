@@ -80,7 +80,7 @@ describe("Gemini vision contract", () => {
 });
 
 describe("Gemini image generation contract", () => {
-  const genInput = { ...input, promptText: "test prompt" };
+  const genInput = { ...input, promptText: "test prompt", taskType: "visualize-paint" as const, resolvedColors: [] };
 
   it("accepts a valid inline image candidate", async () => {
     const client = fakeClient(async () => ({

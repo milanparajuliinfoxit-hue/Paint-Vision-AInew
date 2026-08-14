@@ -45,6 +45,7 @@ export default function Canvas({
   const pushCommand = useHistoryStore((s) => s.push);
 
   const [compositeCanvas, setCompositeCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const maskCacheRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
 
@@ -105,10 +106,19 @@ export default function Canvas({
 
     const canvas = await buildPreviewCanvas(baseImageUrl, previewLayers);
     setCompositeCanvas(canvas);
+    setLoadError(null);
   }, [layers, paints, baseImageUrl, activeLayerId]);
 
   useEffect(() => {
-    recompute();
+    // Never let a load/decode/CORS failure fail silently (Section 25/47) -
+    // without this, an exception here (e.g. a tainted-canvas SecurityError)
+    // was an unhandled promise rejection that left the canvas blank with no
+    // visible cause, even though the underlying image was valid and served
+    // correctly.
+    recompute().catch((err) => {
+      console.error("Failed to render the canvas image:", err);
+      setLoadError(err instanceof Error ? err.message : "Failed to load the image for this revision.");
+    });
   }, [recompute]);
 
   const compositeImageEl = useMemo(() => {
@@ -228,6 +238,14 @@ export default function Canvas({
     <div ref={containerRef} style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", background: "#e5e7eb" }}>
       <Toolbar />
       <ZoomControls onFitToScreen={fitToScreen} />
+      {loadError && (
+        <div
+          className="error-banner"
+          style={{ position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 10 }}
+        >
+          Couldn't display this image: {loadError}
+        </div>
+      )}
 
       <Stage
         ref={stageRef}

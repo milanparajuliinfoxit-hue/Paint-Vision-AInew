@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiTasksApi } from "../../../api/aiTasks";
 import { ApiError } from "../../../api/client";
@@ -38,6 +38,29 @@ export default function ConversationPanel({
       return tasks?.some((t) => ACTIVE_STATUSES.has(t.status)) ? 1500 : false;
     },
   });
+
+  /**
+   * Auto-select the latest AI result as soon as it's ready, instead of
+   * requiring the dealer to notice and click "View result" themselves.
+   * Previously nothing watched this already-polling query for a task
+   * flipping to "succeeded" - the revisions list only ever refetched, and
+   * the canvas only ever switched to the new revision, from that manual
+   * click (handleViewResult below). seenSucceededTaskIds prevents this from
+   * re-firing (and yanking the view back) if the dealer has since selected
+   * a different, older revision on purpose.
+   */
+  const seenSucceededTaskIds = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const tasks = tasksQuery.data;
+    if (!tasks) return;
+    for (const task of tasks) {
+      if (task.status !== "succeeded" || !task.result_revision_id) continue;
+      if (seenSucceededTaskIds.current.has(task.id)) continue;
+      seenSucceededTaskIds.current.add(task.id);
+      onResultReady(task.result_revision_id);
+      queryClient.invalidateQueries({ queryKey: ["revisions", projectId] });
+    }
+  }, [tasksQuery.data, onResultReady, queryClient, projectId]);
 
   const createTask = useMutation({
     mutationFn: (input: { taskType: AiTaskType; instruction: string; surfaceColors: Record<string, number> }) =>

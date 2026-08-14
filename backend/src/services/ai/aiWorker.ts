@@ -81,11 +81,12 @@ export async function processNextAiTask(deps: AiWorkerDeps): Promise<boolean> {
       const resolvedColors = task.surface_colors
         ? await deps.catalog.resolveSurfaceColors(task.surface_colors)
         : [];
+      const resolvedColorInputs = resolvedColors.map((c) => ({ surfaceKey: c.surfaceKey, paint: c.paint }));
 
       const prompt = buildVisualizationPrompt({
         taskType: task.task_type as AiTaskType,
         userIntent: task.instruction ?? undefined,
-        resolvedColors: resolvedColors.map((c) => ({ surfaceKey: c.surfaceKey, paint: c.paint })),
+        resolvedColors: resolvedColorInputs,
         detectedSurfaces: (sourceRevision.detected_surfaces as Array<{ key: string; label: string; confidence: number }>) ?? undefined,
       });
 
@@ -93,6 +94,8 @@ export async function processNextAiTask(deps: AiWorkerDeps): Promise<boolean> {
         imageBytes,
         mimeType,
         promptText: prompt.text,
+        taskType: task.task_type as AiTaskType,
+        resolvedColors: resolvedColorInputs,
       });
 
       const extension = generated.mimeType.split("/")[1] ?? "png";
