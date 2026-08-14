@@ -81,4 +81,54 @@ describe("buildVisualizationPrompt", () => {
     const removeObjects = buildVisualizationPrompt({ taskType: "remove-objects", resolvedColors: [] });
     expect(visualize.text).not.toEqual(removeObjects.text);
   });
+
+  it("automatically applies background cleanup and photo enhancement with zero user text - the dealer never has to ask for it", () => {
+    const result = buildVisualizationPrompt({
+      taskType: "visualize-paint",
+      resolvedColors: [{ surfaceKey: "primary_wall", paint: wallPaint }],
+      // no userIntent provided at all
+    });
+    expect(result.text).toMatch(/remove distracting background elements/i);
+    expect(result.text).toMatch(/neighboring structures/i);
+    expect(result.text).toMatch(/enhance overall photo clarity/i);
+    expect(result.metadata.appliedStandardPreparation).toBe(true);
+  });
+
+  it("applies standard preparation to change-color revisions too", () => {
+    const result = buildVisualizationPrompt({
+      taskType: "change-color",
+      resolvedColors: [{ surfaceKey: "trim", paint: trimPaint }],
+    });
+    expect(result.metadata.appliedStandardPreparation).toBe(true);
+    expect(result.text).toMatch(/standard presentation preparation/i);
+  });
+
+  it("does not apply standard preparation to tasks that don't produce a visualization", () => {
+    const understand = buildVisualizationPrompt({ taskType: "understand", resolvedColors: [] });
+    const removeObjects = buildVisualizationPrompt({ taskType: "remove-objects", resolvedColors: [] });
+    const restore = buildVisualizationPrompt({ taskType: "restore", resolvedColors: [] });
+
+    expect(understand.metadata.appliedStandardPreparation).toBe(false);
+    expect(removeObjects.metadata.appliedStandardPreparation).toBe(false);
+    expect(restore.metadata.appliedStandardPreparation).toBe(false);
+    expect(understand.text).not.toMatch(/standard presentation preparation/i);
+  });
+
+  it("keeps the boundary explicit: cleanup instructions never license changing the building itself", () => {
+    const result = buildVisualizationPrompt({
+      taskType: "visualize-paint",
+      resolvedColors: [{ surfaceKey: "primary_wall", paint: wallPaint }],
+    });
+    expect(result.text).toMatch(/never authorizes any change to the building's structure/i);
+  });
+
+  it("still honors explicit extra instructions alongside the automatic cleanup", () => {
+    const result = buildVisualizationPrompt({
+      taskType: "visualize-paint",
+      userIntent: "Keep the large oak tree in the front yard.",
+      resolvedColors: [{ surfaceKey: "primary_wall", paint: wallPaint }],
+    });
+    expect(result.text).toMatch(/remove distracting background elements/i);
+    expect(result.text).toMatch(/keep the large oak tree/i);
+  });
 });

@@ -64,36 +64,6 @@ export default function InstructionComposer({
         ))}
       </select>
 
-      <textarea
-        placeholder="What would you like to do with this house?"
-        value={instruction}
-        onChange={(e) => setInstruction(e.target.value)}
-        rows={3}
-        maxLength={800}
-        style={{ padding: 8, border: "1px solid var(--color-border)", borderRadius: 6, resize: "vertical" }}
-      />
-
-      <div>
-        <button
-          className="btn btn-sm"
-          onClick={() => onParseIntent(instruction)}
-          disabled={isParsing || instruction.trim().length === 0}
-          title="Uses a local Kimi K2 model (via Ollama) to map color words in your text to real catalog colors"
-        >
-          {isParsing ? "Reading..." : "Auto-fill colors from text (local AI)"}
-        </button>
-        {parseError ? (
-          <p className="error-banner" style={{ marginTop: 6 }}>
-            {parseError}
-          </p>
-        ) : null}
-        {!parseError && unresolvedMentions.length > 0 ? (
-          <p className="text-muted" style={{ fontSize: 11, marginTop: 6 }}>
-            Couldn't confidently match: {unresolvedMentions.join(", ")}. Assign these manually in the Surfaces tab.
-          </p>
-        ) : null}
-      </div>
-
       {selectedOption.needsColors && (
         <div>
           <p className="text-muted" style={{ fontSize: 11, margin: "0 0 4px" }}>
@@ -101,7 +71,7 @@ export default function InstructionComposer({
           </p>
           {assignedColors.length === 0 ? (
             <p className="text-muted" style={{ fontSize: 12, margin: 0 }}>
-              Assign at least one surface color in the Surfaces tab first.
+              Pick a surface in the Surfaces tab and assign it a catalog color — that's all that's required.
             </p>
           ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -137,6 +107,47 @@ export default function InstructionComposer({
       <button className="btn btn-primary" onClick={handleSubmit} disabled={!canSubmit}>
         {isSubmitting ? "Generating..." : "Generate Visualization"}
       </button>
+      {selectedOption.needsColors ? (
+        <p className="text-muted" style={{ fontSize: 11, margin: 0 }}>
+          Background cleanup and photo enhancement are applied automatically — no need to describe them.
+        </p>
+      ) : null}
+
+      <details>
+        <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--color-text-muted)" }}>
+          Optional: add specific notes (e.g. "keep the large tree")
+        </summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+          <textarea
+            placeholder="Anything specific for this request? Leave blank if not."
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            rows={3}
+            maxLength={800}
+            style={{ padding: 8, border: "1px solid var(--color-border)", borderRadius: 6, resize: "vertical" }}
+          />
+          <div>
+            <button
+              className="btn btn-sm"
+              onClick={() => onParseIntent(instruction)}
+              disabled={isParsing || instruction.trim().length === 0}
+              title="Uses a local Kimi K2 model (via Ollama) to map color words in your text to real catalog colors"
+            >
+              {isParsing ? "Reading..." : "Auto-fill colors from text (local AI)"}
+            </button>
+            {parseError ? (
+              <p className="error-banner" style={{ marginTop: 6 }}>
+                {parseError}
+              </p>
+            ) : null}
+            {!parseError && unresolvedMentions.length > 0 ? (
+              <p className="text-muted" style={{ fontSize: 11, marginTop: 6 }}>
+                Couldn't confidently match: {unresolvedMentions.join(", ")}. Assign these manually in the Surfaces tab.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

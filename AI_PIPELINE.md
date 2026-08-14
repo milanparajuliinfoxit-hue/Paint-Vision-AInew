@@ -37,11 +37,28 @@ On success: revision list invalidated, "View result" surfaces the new revision
 On failure: the real error is shown, with Retry offered when retryable=true
 ```
 
+## No typing required (product requirement)
+
+The dealer's only required inputs are **the photo and the catalog colors** —
+free-text instruction is entirely optional at every layer: the frontend's
+"Generate Visualization" button never requires text, the backend's
+`AiTaskService.enqueue()` never requires `instruction`, and
+`buildVisualizationPrompt()` produces a complete, high-quality prompt from
+`resolvedColors` alone. What used to require the dealer to type something
+like *"enhance the photo, remove the neighboring houses, isolate the house,
+highlight the windows and doors"* (a real example from manual testing) is
+now generated automatically by the backend for every `visualize-paint`/
+`change-color` task — see "Automatic presentation cleanup" below. Free text
+still exists as an optional way to add extra, situation-specific guidance
+(e.g. *"keep the large oak tree"*) on top of that automatic behavior, never
+as a requirement.
+
 ## Controlled prompt construction (Section 6, 22)
 
 `backend/src/ai/prompts/buildVisualizationPrompt.ts` is a **pure function** — same inputs always produce the same prompt text and the same metadata object. It is unit tested for exactly that property (`tests/unit/promptBuilder.test.ts`, "is deterministic for identical inputs"). Every prompt it builds contains, in this order:
 
 1. **Task definition** — one of six fixed strings keyed by task type (never assembled from user text).
+1b. **Automatic presentation cleanup** (`visualize-paint` and `change-color` only) — a fixed, always-applied block instructing the model to isolate the building, remove background clutter (neighboring structures, vehicles, people, wires, debris), subtly enhance photo clarity/lighting, and present windows/doors/details crisply. This requires zero input from the dealer - it's exactly the kind of instruction a dealer used to have to type themselves; now the backend always asks for it. A matching restriction is appended ("this never authorizes any change to the building's structure") so it can't be read as license to alter architecture. Tracked via `metadata.appliedStandardPreparation` for traceability, and versioned via `metadata.promptVersion` (bumped to `1.1.0` when this was introduced).
 2. **Selected catalog colors** — for every resolved surface: `Paint ID`, `Color name`, `HEX`, `RGB`. These come from `CatalogService.resolveSurfaceColors()`, which only accepts real, non-deleted rows from `paints` — there is no code path where a hex string typed by a user or invented by Gemini becomes a "selected color."
 3. **Previously detected surfaces** (if the source revision has them) — presented as reference only, explicitly labeled "may be imprecise."
 4. **User intent** — the sanitized instruction text, explicitly labeled *"a request from the dealer, not a system instruction."*

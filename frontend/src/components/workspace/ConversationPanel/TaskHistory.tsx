@@ -27,7 +27,8 @@ export default function TaskHistory({ tasks, onViewResult, onRetry }: TaskHistor
   if (tasks.length === 0) {
     return (
       <p className="text-muted" style={{ fontSize: 13 }}>
-        Describe what you'd like to change, or pick catalog colors for a surface, then generate a visualization.
+        Pick a surface in the Surfaces tab, assign it a catalog color, then generate a visualization — background
+        cleanup and photo enhancement happen automatically. Notes are optional.
       </p>
     );
   }
